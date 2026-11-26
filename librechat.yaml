@@ -14,8 +14,10 @@ mcpServers:
     type: streamable-http
     url: https://mcp-test.tekvion-me.com/mcp
     timeout: 60000
-    # headers:
-    #   Authorization: 'Bearer ${TEKVION_MCP_TOKEN}'
+    # OAuth via https://ops.tekvion-me.com (dynamic client registration + PKCE).
+    # Each user signs in from the chat; tokens are stored per user.
+    requiresOAuth: true
+    startup: false
 
 endpoints:
   custom:
