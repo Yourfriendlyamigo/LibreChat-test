@@ -1,0 +1,50 @@
+# LibreChat config for this fork. Reference: librechat.example.yaml
+version: 1.3.13
+cache: true
+
+interface:
+  customWelcome: 'Welcome to Tawazun Council AI Assistant'
+  mcpServers:
+    use: true
+    create: false
+    share: false
+
+mcpServers:
+  tekvion:
+    type: streamable-http
+    url: https://mcp-test.tekvion-me.com/mcp
+    timeout: 60000
+    # headers:
+    #   Authorization: 'Bearer ${TEKVION_MCP_TOKEN}'
+
+endpoints:
+  custom:
+    - name: 'Tawazun AI'
+      apiKey: '${LITELLM_MASTER_KEY}'
+      baseURL: 'http://litellm:4000/v1'
+      models:
+        default:
+          - 'smart-router'
+          - 'gpt-oss-120b'
+          - 'gpt-oss-20b'
+          - 'kimi-k3'
+          - 'qwen'
+        fetch: false
+      titleConvo: true
+      titleModel: 'gpt-oss-20b'
+      summarize: false
+      modelDisplayLabel: 'Tawazun AI'
+      dropParams: ['stop', 'user', 'frequency_penalty', 'presence_penalty']
+
+modelSpecs:
+  enforce: false
+  prioritize: true
+  list:
+    - name: 'auto'
+      label: 'Auto (routes by task)'
+      default: true
+      description: 'Picks gpt-oss-20b, Qwen, gpt-oss-120b or Kimi K3 based on the request.'
+      mcpServers: ['tekvion']
+      preset:
+        endpoint: 'Tawazun AI'
+        model: 'smart-router'

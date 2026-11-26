@@ -1,0 +1,121 @@
+# Self-contained compose for Dokploy (Compose Path: ./docker-compose.dokploy.yml).
+# - Dokploy writes the Environment tab to ./.env next to this file on every deploy.
+# - Only `api` is public; Dokploy attaches it to Traefik via the domain you create.
+# - Named volumes survive redeploys (repo dir is re-cloned each deploy).
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: node
+    image: tawazun-librechat:latest
+    restart: unless-stopped
+    expose:
+      - "3080"
+    depends_on:
+      - mongodb
+      - meilisearch
+      - rag_api
+      - litellm
+    env_file:
+      - .env
+    environment:
+      - HOST=0.0.0.0
+      - PORT=3080
+      - MONGO_URI=mongodb://mongodb:27017/LibreChat
+      - MEILI_HOST=http://meilisearch:7700
+      - RAG_PORT=8000
+      - RAG_API_URL=http://rag_api:8000
+    volumes:
+      - ./.env:/app/.env:ro
+      - ./librechat.yaml:/app/librechat.yaml:ro
+      - lc_images:/app/client/public/images
+      - lc_uploads:/app/uploads
+      - lc_logs:/app/logs
+
+  mongodb:
+    image: mongo:8.0.20
+    restart: unless-stopped
+    command: mongod --noauth
+    volumes:
+      - mongo_data:/data/db
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.35.1
+    restart: unless-stopped
+    environment:
+      - MEILI_NO_ANALYTICS=true
+      - MEILI_MASTER_KEY=${MEILI_MASTER_KEY}
+    volumes:
+      - meili_data:/meili_data
+
+  vectordb:
+    image: pgvector/pgvector:0.8.0-pg15-trixie
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=mydatabase
+      - POSTGRES_USER=myuser
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+
+  rag_api:
+    image: registry.librechat.ai/danny-avila/librechat-rag-api-dev-lite:latest
+    restart: unless-stopped
+    depends_on:
+      - vectordb
+      - ollama
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=vectordb
+      - RAG_PORT=8000
+      - EMBEDDINGS_PROVIDER=ollama
+      - EMBEDDINGS_MODEL=nomic-embed-text
+      - OLLAMA_BASE_URL=http://ollama:11434
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    restart: unless-stopped
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    expose:
+      - "4000"
+    environment:
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
+      - OLLAMA_API_KEY=${OLLAMA_API_KEY}
+    volumes:
+      - ./litellm/config.yaml:/app/config.yaml:ro
+    depends_on:
+      - ollama
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    # NVIDIA GPU host: uncomment
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+  ollama-pull:
+    image: ollama/ollama:latest
+    restart: "no"
+    depends_on:
+      - ollama
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    entrypoint: ["/bin/sh", "-c", "sleep 5 && ollama pull qwen3:8b && ollama pull nomic-embed-text"]
+
+volumes:
+  lc_images:
+  lc_uploads:
+  lc_logs:
+  mongo_data:
+  meili_data:
+  pg_data:
+  ollama_data:

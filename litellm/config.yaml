@@ -1,0 +1,72 @@
+# LiteLLM proxy config: task-based routing for LibreChat.
+# Clients (LibreChat) call model "smart-router"; LiteLLM picks the tier per request.
+# Docs: https://docs.litellm.ai/docs/proxy/auto_routing
+
+model_list:
+  # --- Ollama Cloud (OpenAI-compatible API, key = OLLAMA_API_KEY) ---------
+  - model_name: gpt-oss-20b
+    litellm_params:
+      model: openai/gpt-oss:20b
+      api_base: https://ollama.com/v1
+      api_key: os.environ/OLLAMA_API_KEY
+    model_info: { supports_vision: false }
+
+  - model_name: gpt-oss-120b
+    litellm_params:
+      model: openai/gpt-oss:120b
+      api_base: https://ollama.com/v1
+      api_key: os.environ/OLLAMA_API_KEY
+    model_info: { supports_vision: false }
+
+  - model_name: kimi-k3
+    litellm_params:
+      model: openai/kimi-k3
+      api_base: https://ollama.com/v1
+      api_key: os.environ/OLLAMA_API_KEY
+    model_info: { supports_vision: true }
+
+  # --- Local Ollama container (on-prem; Ollama Cloud has no Qwen model) ----
+  - model_name: qwen
+    litellm_params:
+      model: ollama_chat/qwen3:8b
+      api_base: http://ollama:11434
+    model_info: { supports_vision: false }
+
+  # --- Task-based router ---------------------------------------------------
+  - model_name: smart-router
+    litellm_params:
+      model: auto_router/complexity_router
+      complexity_router_config:
+        tiers:
+          SIMPLE: gpt-oss-20b      # greetings, short Q&A, rewrites
+          MEDIUM: qwen             # everyday tasks, light code
+          COMPLEX: gpt-oss-120b    # long/technical, multi-step
+          REASONING: kimi-k3       # deep reasoning, analysis, planning
+        tier_labels:
+          SIMPLE: Fast
+          MEDIUM: Standard
+          COMPLEX: Advanced
+          REASONING: Deep reasoning
+        classifier_type: heuristic   # local scoring, no extra model calls
+        classification_mode: user_turn
+        keyword_tier_rules:
+          - keywords: ["analyze", "analyse", "compare", "strategy", "evaluate", "step by step", "prove"]
+            tier: REASONING
+          - keywords: ["code", "function", "sql", "debug", "stack trace", "refactor", "script"]
+            tier: COMPLEX
+        enable_context_window_escalation: true
+      complexity_router_default_model: gpt-oss-120b
+
+router_settings:
+  num_retries: 2
+  timeout: 300
+  fallbacks:
+    - kimi-k3: [gpt-oss-120b]
+    - gpt-oss-120b: [qwen]
+    - qwen: [gpt-oss-20b]
+
+litellm_settings:
+  drop_params: true
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
