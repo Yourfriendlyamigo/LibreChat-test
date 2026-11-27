@@ -9,7 +9,8 @@ import store from '~/store';
 export type VoiceState = 'idle' | 'listening' | 'transcribing' | 'thinking' | 'speaking' | 'error';
 
 const SPEECH_RMS_THRESHOLD = 0.035;
-const END_OF_SPEECH_MS = 1200;
+const END_OF_SPEECH_MS = 800;
+const MIN_TTS_CHUNK_CHARS = 24;
 const MIN_SPEECH_MS = 350;
 const IDLE_RECORDER_RESET_MS = 15000;
 const MAX_TTS_CHARS = 1500;
@@ -48,6 +49,32 @@ export function toSpeakableText(text: string): string {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, MAX_TTS_CHARS);
+}
+
+/** While streaming, drops an unfinished code fence or artifact so it is never read aloud. */
+function cutIncompleteBlocks(text: string, isFinal: boolean): string {
+  if (isFinal) {
+    return text;
+  }
+  let result = text;
+  const fences = result.match(/```/g)?.length ?? 0;
+  if (fences % 2 === 1) {
+    result = result.slice(0, result.lastIndexOf('```'));
+  }
+  const artifactStart = result.lastIndexOf(':::artifact');
+  if (artifactStart !== -1 && result.indexOf(':::', artifactStart + 11) === -1) {
+    result = result.slice(0, artifactStart);
+  }
+  return result;
+}
+
+/** Index just past the last complete sentence in a streaming chunk, or 0 if none yet. */
+function lastSentenceBoundary(text: string): number {
+  let boundary = 0;
+  for (const match of text.matchAll(/[.!?…](?=\s)/g)) {
+    boundary = (match.index ?? 0) + 1;
+  }
+  return boundary;
 }
 
 function rmsOf(analyser: AnalyserNode, buffer: Float32Array<ArrayBuffer>): number {
@@ -93,7 +120,22 @@ export default function useVoiceSession({ ask, index }: { ask: TAskFunction; ind
   const sawSubmittingRef = useRef(false);
   const latestMessageRef = useRef(latestMessage);
   const savedPlaybackRef = useRef<boolean | null>(null);
+  const queueRef = useRef<Promise<ArrayBuffer>[]>([]);
+  const playingRef = useRef(false);
+  const replyDoneRef = useRef(true);
+  const generationRef = useRef(0);
+  const spokenUpToRef = useRef(0);
+  const previousReplyIdRef = useRef<string | null>(null);
   latestMessageRef.current = latestMessage;
+
+  const resetSpeech = useCallback(() => {
+    generationRef.current += 1;
+    queueRef.current = [];
+    playingRef.current = false;
+    replyDoneRef.current = true;
+    spokenUpToRef.current = 0;
+    audioElRef.current?.pause();
+  }, []);
 
   const { mutateAsync: transcribe } = useSpeechToTextMutation();
   const { mutateAsync: synthesize } = useTextToSpeechMutation();
@@ -165,6 +207,9 @@ export default function useVoiceSession({ ask, index }: { ask: TAskFunction; ind
       }
       setTranscript(spoken);
       setReply('');
+      resetSpeech();
+      replyDoneRef.current = false;
+      previousReplyIdRef.current = latestMessageRef.current?.messageId ?? null;
       awaitingReplyRef.current = true;
       sawSubmittingRef.current = false;
       setVoiceState('thinking');
@@ -177,7 +222,7 @@ export default function useVoiceSession({ ask, index }: { ask: TAskFunction; ind
         listen();
       }
     }
-  }, [ask, languageSTT, listen, setVoiceState, stopRecorder, transcribe]);
+  }, [ask, languageSTT, listen, resetSpeech, setVoiceState, stopRecorder, transcribe]);
 
   const handleUtteranceRef = useRef(handleUtterance);
   handleUtteranceRef.current = handleUtterance;
@@ -220,63 +265,111 @@ export default function useVoiceSession({ ask, index }: { ask: TAskFunction; ind
     rafRef.current = window.requestAnimationFrame(tick);
   }, [startRecorder, stopRecorder]);
 
-  const speak = useCallback(
-    async (text: string) => {
-      const speakable = toSpeakableText(text);
-      if (!speakable) {
+  const voiceRef = useRef(voice);
+  voiceRef.current = voice;
+  const synthesizeRef = useRef(synthesize);
+  synthesizeRef.current = synthesize;
+
+  const playNext = useCallback(async () => {
+    if (playingRef.current) {
+      return;
+    }
+    const generation = generationRef.current;
+    const next = queueRef.current.shift();
+    if (!next) {
+      if (replyDoneRef.current && stateRef.current !== 'idle') {
         listen();
+      }
+      return;
+    }
+    playingRef.current = true;
+    try {
+      const data = await next;
+      const audioEl = audioElRef.current;
+      if (generation !== generationRef.current || !audioEl || stateRef.current === 'idle') {
+        playingRef.current = false;
         return;
       }
+      if (audioUrlRef.current) {
+        URL.revokeObjectURL(audioUrlRef.current);
+      }
+      const url = URL.createObjectURL(new Blob([data], { type: 'audio/mpeg' }));
+      audioUrlRef.current = url;
+      audioEl.src = url;
       setVoiceState('speaking');
-      try {
-        const formData = new FormData();
-        formData.append('input', speakable);
-        formData.append('voice', voice ?? '');
-        const data = await synthesize(formData);
-        if (stateRef.current !== 'speaking' || !audioElRef.current) {
-          return;
-        }
-        if (audioUrlRef.current) {
-          URL.revokeObjectURL(audioUrlRef.current);
-        }
-        const url = URL.createObjectURL(new Blob([data], { type: 'audio/mpeg' }));
-        audioUrlRef.current = url;
-        audioElRef.current.src = url;
-        await audioElRef.current.play();
-      } catch {
-        if (stateRef.current !== 'idle') {
-          listen();
-        }
+      await audioEl.play();
+    } catch {
+      playingRef.current = false;
+      if (generation === generationRef.current) {
+        void playNextRef.current();
+      }
+    }
+  }, [listen, setVoiceState]);
+
+  const playNextRef = useRef(playNext);
+  playNextRef.current = playNext;
+
+  /** Queues text for synthesis immediately, so later sentences render while earlier ones play. */
+  const enqueue = useCallback((text: string) => {
+    const formData = new FormData();
+    formData.append('input', text);
+    formData.append('voice', voiceRef.current ?? '');
+    const pending = synthesizeRef.current(formData);
+    pending.catch(() => undefined);
+    queueRef.current.push(pending);
+    void playNextRef.current();
+  }, []);
+
+  const flushSentences = useCallback(
+    (rawText: string, isFinal: boolean) => {
+      const speakable = toSpeakableText(cutIncompleteBlocks(rawText, isFinal));
+      setReply(speakable);
+      const pendingText = speakable.slice(spokenUpToRef.current);
+      const boundary = isFinal ? pendingText.length : lastSentenceBoundary(pendingText);
+      if (boundary <= 0) {
+        return;
+      }
+      const chunk = pendingText.slice(0, boundary).trim();
+      if (!isFinal && chunk.length < MIN_TTS_CHUNK_CHARS) {
+        return;
+      }
+      spokenUpToRef.current += boundary;
+      if (chunk) {
+        enqueue(chunk);
       }
     },
-    [listen, setVoiceState, synthesize, voice],
+    [enqueue],
   );
 
   useEffect(() => {
     if (!awaitingReplyRef.current) {
       return;
     }
+    const message = latestMessage;
+    const isReply =
+      !!message && !message.isCreatedByUser && message.messageId !== previousReplyIdRef.current;
     if (isSubmitting) {
       sawSubmittingRef.current = true;
+      if (isReply) {
+        flushSentences(getLatestText(message), false);
+      }
       return;
     }
     if (!sawSubmittingRef.current) {
       return;
     }
     awaitingReplyRef.current = false;
-    const message = latestMessageRef.current;
-    if (!message || message.isCreatedByUser) {
-      listen();
-      return;
+    replyDoneRef.current = true;
+    if (isReply) {
+      flushSentences(getLatestText(message), true);
     }
-    const text = getLatestText(message);
-    setReply(toSpeakableText(text));
-    void speak(text);
-  }, [isSubmitting, listen, speak]);
+    void playNextRef.current();
+  }, [isSubmitting, latestMessage, flushSentences]);
 
   const stop = useCallback(() => {
     setVoiceState('idle');
     awaitingReplyRef.current = false;
+    resetSpeech();
     if (rafRef.current !== null) {
       window.cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
@@ -299,7 +392,7 @@ export default function useVoiceSession({ ask, index }: { ask: TAskFunction; ind
       setAutomaticPlayback(savedPlaybackRef.current);
       savedPlaybackRef.current = null;
     }
-  }, [setAutomaticPlayback, setVoiceState, stopRecorder]);
+  }, [resetSpeech, setAutomaticPlayback, setVoiceState, stopRecorder]);
 
   const start = useCallback(async () => {
     try {
@@ -317,9 +410,8 @@ export default function useVoiceSession({ ask, index }: { ask: TAskFunction; ind
       context.createMediaElementSource(audioEl).connect(outAnalyser);
       outAnalyser.connect(context.destination);
       audioEl.addEventListener('ended', () => {
-        if (stateRef.current === 'speaking') {
-          listen();
-        }
+        playingRef.current = false;
+        void playNextRef.current();
       });
 
       streamRef.current = stream;
@@ -341,15 +433,16 @@ export default function useVoiceSession({ ask, index }: { ask: TAskFunction; ind
   /** Tap on the orb: interrupt speech, or send what was said so far. */
   const interact = useCallback(() => {
     const current = stateRef.current;
-    if (current === 'speaking') {
-      audioElRef.current?.pause();
+    if (current === 'speaking' || current === 'thinking') {
+      awaitingReplyRef.current = false;
+      resetSpeech();
       listen();
       return;
     }
     if (current === 'listening' && speechStartRef.current !== null) {
       void handleUtterance();
     }
-  }, [handleUtterance, listen]);
+  }, [handleUtterance, listen, resetSpeech]);
 
   useEffect(() => stop, [stop]);
 

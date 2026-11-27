@@ -104,3 +104,18 @@ modelSpecs:
             average, percentage and group-by from it in code; never hand-write
             computed numbers.
           Only call tools when you need data from them.
+    - name: 'voice'
+      label: 'Voice (fast)'
+      description: 'Used by voice mode: quick, short spoken answers.'
+      showInMenu: false
+      preset:
+        endpoint: 'Tawazun AI'
+        model: 'gpt-oss-20b'
+        promptPrefix: |
+          Reasoning: low
+          You are a friendly voice assistant in a live spoken conversation.
+          Reply the way a person talks: one to three short sentences, plain
+          words, no markdown, lists, tables, code, links or emojis. Lead with
+          the answer. If more detail would help, offer it in one short sentence
+          instead of giving it. Only call tools when the user's request needs data
+          from them.

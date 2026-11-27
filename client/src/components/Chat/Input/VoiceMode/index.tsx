@@ -5,6 +5,7 @@ import { TooltipAnchor } from '@librechat/client';
 import type { TAskFunction } from '~/common';
 import type { VoiceState } from './useVoiceSession';
 import useVoiceSession from './useVoiceSession';
+import useVoiceSpec from './useVoiceSpec';
 import { useLocalize } from '~/hooks';
 import Orb from './Orb';
 
@@ -32,7 +33,10 @@ function VoiceOverlay({
     index,
   });
 
+  const switchToVoiceModel = useVoiceSpec(index);
+
   useEffect(() => {
+    switchToVoiceModel();
     void start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
