@@ -13,6 +13,8 @@ const END_OF_SPEECH_MS = 1200;
 const MIN_SPEECH_MS = 350;
 const IDLE_RECORDER_RESET_MS = 15000;
 const MAX_TTS_CHARS = 1500;
+/** Whisper auto-detection misfires on short clips; default to English unless the user picks a language. */
+const DEFAULT_STT_LANGUAGE = 'en';
 
 function getMimeType(): string {
   const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
@@ -150,9 +152,7 @@ export default function useVoiceSession({ ask, index }: { ask: TAskFunction; ind
     }
     const formData = new FormData();
     formData.append('audio', blob, `audio.${extensionFor(blob.type)}`);
-    if (languageSTT) {
-      formData.append('language', languageSTT);
-    }
+    formData.append('language', languageSTT || DEFAULT_STT_LANGUAGE);
     try {
       const { text } = await transcribe(formData);
       const spoken = text.trim();
