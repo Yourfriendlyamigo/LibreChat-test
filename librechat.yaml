@@ -8,6 +8,10 @@ interface:
     use: true
     create: false
     share: false
+  defaultPinnedTools:
+    - 'artifacts'
+    - 'file_search'
+    - 'mcp'
 
 mcpServers:
   tekvion:
@@ -46,6 +50,7 @@ modelSpecs:
       label: 'Auto (routes by task)'
       default: true
       description: 'Picks gpt-oss-20b, Qwen, gpt-oss-120b or Kimi K3 based on the request.'
+      artifacts: 'shadcnui'
       preset:
         endpoint: 'Tawazun AI'
         model: 'smart-router'
@@ -54,3 +59,7 @@ modelSpecs:
           actually needs data or an action from them. For greetings, small talk,
           and general questions you can answer yourself, reply directly without
           calling any tool. Never call the same tool repeatedly with the same input.
+          When the user asks for a dashboard, chart, report view or other visual,
+          build it as a React artifact (use recharts for charts) instead of text
+          or ASCII tables, and compute every total and average in code from the
+          data rather than writing the numbers by hand.
