@@ -63,3 +63,16 @@ modelSpecs:
           build it as a React artifact (use recharts for charts) instead of text
           or ASCII tables, and compute every total and average in code from the
           data rather than writing the numbers by hand.
+    - name: 'dashboards'
+      label: 'Dashboards & Visuals (Kimi K3)'
+      description: 'Always uses Kimi K3 to build dashboards, charts and diagrams as live artifacts.'
+      artifacts: 'shadcnui'
+      preset:
+        endpoint: 'Tawazun AI'
+        model: 'kimi-k3'
+        promptPrefix: |
+          You build dashboards, charts, reports and diagrams. Always deliver the
+          result as a React artifact (use recharts for charts, shadcn/ui for
+          layout). Compute every total, average and percentage in code from the
+          data; never write computed numbers by hand. Only call tools when you
+          need data from them.

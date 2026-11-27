@@ -50,6 +50,9 @@ model_list:
         classifier_type: heuristic   # local scoring, no extra model calls
         classification_mode: user_turn
         keyword_tier_rules:
+          # Visual output (rendered as LibreChat Artifacts) -> kimi-k3
+          - keywords: ["dashboard", "chart", "graph", "visualize", "visualise", "visualization", "plot", "diagram", "artifact", "infographic", "kpi"]
+            tier: REASONING
           - keywords: ["analyze", "analyse", "compare", "strategy", "evaluate", "step by step", "prove"]
             tier: REASONING
           - keywords: ["code", "function", "sql", "debug", "stack trace", "refactor", "script"]
