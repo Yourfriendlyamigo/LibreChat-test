@@ -111,7 +111,31 @@ services:
       - OLLAMA_HOST=http://ollama:11434
     entrypoint: ["/bin/sh", "-c", "sleep 5 && ollama pull qwen3:8b && ollama pull nomic-embed-text"]
 
+  # On-prem speech: Whisper (STT) + Kokoro (TTS), OpenAI-compatible API.
+  speaches:
+    image: ghcr.io/speaches-ai/speaches:latest-cpu
+    restart: unless-stopped
+    expose:
+      - "8000"
+    volumes:
+      - speaches_models:/home/ubuntu/.cache/huggingface/hub
+
+  speaches-pull:
+    image: curlimages/curl:8.11.1
+    restart: "no"
+    depends_on:
+      - speaches
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >
+        until curl -sf http://speaches:8000/health; do sleep 3; done;
+        curl -sf -X POST http://speaches:8000/v1/models/Systran/faster-whisper-small &&
+        curl -sf -X POST http://speaches:8000/v1/models/speaches-ai/Kokoro-82M-v1.0-ONNX &&
+        echo "speech models ready"
+
 volumes:
+  speaches_models:
   lc_images:
   lc_uploads:
   lc_logs:

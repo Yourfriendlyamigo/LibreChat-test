@@ -38,6 +38,7 @@ import InFlightSteers from './InFlightSteers';
 import TextareaHeader from './TextareaHeader';
 import PromptsCommand from './PromptsCommand';
 import SkillsCommand from './SkillsCommand';
+import VoiceModeButton from './VoiceMode';
 import AudioRecorder from './AudioRecorder';
 import CollapseChat from './CollapseChat';
 import QuoteButton from './QuoteButton';
@@ -573,6 +574,13 @@ const ChatForm = memo(function ChatForm({
                     ask={submitMessage}
                     disabled={disableInputs || isNotAppendable}
                     isSubmitting={isSubmitting}
+                  />
+                )}
+                {SpeechToText && TextToSpeech && (
+                  <VoiceModeButton
+                    ask={submitMessage}
+                    index={index}
+                    disabled={disableInputs || isNotAppendable}
                   />
                 )}
                 <div className={`${isRTL ? 'ml-2' : 'mr-2'}`}>
