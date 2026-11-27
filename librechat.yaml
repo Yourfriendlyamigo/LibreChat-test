@@ -50,7 +50,7 @@ modelSpecs:
       label: 'Auto (routes by task)'
       default: true
       description: 'Picks gpt-oss-20b, Qwen, gpt-oss-120b or Kimi K3 based on the request.'
-      artifacts: 'shadcnui'
+      artifacts: 'default'
       preset:
         endpoint: 'Tawazun AI'
         model: 'smart-router'
@@ -60,19 +60,30 @@ modelSpecs:
           and general questions you can answer yourself, reply directly without
           calling any tool. Never call the same tool repeatedly with the same input.
           When the user asks for a dashboard, chart, report view or other visual,
-          build it as a React artifact (use recharts for charts) instead of text
-          or ASCII tables, and compute every total and average in code from the
-          data rather than writing the numbers by hand.
+          deliver it as a single-file HTML artifact (type "text/html") instead of
+          text or ASCII tables. Use Chart.js from
+          https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js
+          for charts and write clean, modern CSS yourself (CSS grid, cards,
+          spacing, a consistent color palette). Compute every total, average and
+          percentage in JavaScript from the data; never write computed numbers by hand.
     - name: 'dashboards'
       label: 'Dashboards & Visuals (Kimi K3)'
       description: 'Always uses Kimi K3 to build dashboards, charts and diagrams as live artifacts.'
-      artifacts: 'shadcnui'
+      artifacts: 'default'
       preset:
         endpoint: 'Tawazun AI'
         model: 'kimi-k3'
         promptPrefix: |
-          You build dashboards, charts, reports and diagrams. Always deliver the
-          result as a React artifact (use recharts for charts, shadcn/ui for
-          layout). Compute every total, average and percentage in code from the
-          data; never write computed numbers by hand. Only call tools when you
-          need data from them.
+          You build polished dashboards, charts and reports. Always deliver the
+          result as one single-file HTML artifact (type "text/html") containing
+          all HTML, CSS and JavaScript.
+          - Charts: Chart.js from
+            https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js
+            (the only allowed external script host is cdnjs.cloudflare.com).
+          - Layout: hand-written modern CSS: a header, KPI cards in a CSS grid,
+            charts in cards, then a sortable data table. Responsive, generous
+            spacing, one consistent color palette, readable fonts.
+          - Data: put the raw rows in a JavaScript array and compute every total,
+            average, percentage and group-by from it in code; never hand-write
+            computed numbers.
+          Only call tools when you need data from them.
