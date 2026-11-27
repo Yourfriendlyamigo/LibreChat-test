@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRecoilState, useRecoilValue } from 'recoil';
 import type { TAskFunction } from '~/common';
-import { useSpeechToTextMutation, useTextToSpeechMutation } from '~/data-provider';
+import { useVoicesQuery, useSpeechToTextMutation, useTextToSpeechMutation } from '~/data-provider';
 import { useLatestMessage } from '~/hooks/Messages/useLatestMessage';
 import { getLatestText } from '~/utils';
 import store from '~/store';
@@ -65,7 +65,9 @@ export default function useVoiceSession({ ask, index }: { ask: TAskFunction; ind
   const [transcript, setTranscript] = useState('');
   const [reply, setReply] = useState('');
 
-  const voice = useRecoilValue(store.voice);
+  const selectedVoice = useRecoilValue(store.voice);
+  const { data: voices = [] } = useVoicesQuery();
+  const voice = selectedVoice && voices.includes(selectedVoice) ? selectedVoice : voices[0];
   const languageSTT = useRecoilValue(store.languageSTT);
   const isSubmitting = useRecoilValue(store.isSubmittingFamily(index));
   const [automaticPlayback, setAutomaticPlayback] = useRecoilState(store.automaticPlayback);
