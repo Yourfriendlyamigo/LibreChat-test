@@ -46,7 +46,11 @@ modelSpecs:
       label: 'Auto (routes by task)'
       default: true
       description: 'Picks gpt-oss-20b, Qwen, gpt-oss-120b or Kimi K3 based on the request.'
-      mcpServers: ['tekvion']
       preset:
         endpoint: 'Tawazun AI'
         model: 'smart-router'
+        promptPrefix: |
+          You are a helpful assistant. Only call tools when the user's request
+          actually needs data or an action from them. For greetings, small talk,
+          and general questions you can answer yourself, reply directly without
+          calling any tool. Never call the same tool repeatedly with the same input.

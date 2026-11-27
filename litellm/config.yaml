@@ -3,34 +3,34 @@
 # Docs: https://docs.litellm.ai/docs/proxy/auto_routing
 
 model_list:
-  # --- Ollama Cloud (OpenAI-compatible API, key = OLLAMA_API_KEY) ---------
+  # --- Ollama Cloud (native /api/chat; parses gpt-oss tool calls correctly) ---
   - model_name: gpt-oss-20b
     litellm_params:
-      model: openai/gpt-oss:20b
-      api_base: https://ollama.com/v1
+      model: ollama_chat/gpt-oss:20b
+      api_base: https://ollama.com
       api_key: os.environ/OLLAMA_API_KEY
-    model_info: { supports_vision: false }
+    model_info: { supports_vision: false, supports_function_calling: true }
 
   - model_name: gpt-oss-120b
     litellm_params:
-      model: openai/gpt-oss:120b
-      api_base: https://ollama.com/v1
+      model: ollama_chat/gpt-oss:120b
+      api_base: https://ollama.com
       api_key: os.environ/OLLAMA_API_KEY
-    model_info: { supports_vision: false }
+    model_info: { supports_vision: false, supports_function_calling: true }
 
   - model_name: kimi-k3
     litellm_params:
-      model: openai/kimi-k3
-      api_base: https://ollama.com/v1
+      model: ollama_chat/kimi-k3
+      api_base: https://ollama.com
       api_key: os.environ/OLLAMA_API_KEY
-    model_info: { supports_vision: true }
+    model_info: { supports_vision: true, supports_function_calling: true }
 
   # --- Local Ollama container (on-prem; Ollama Cloud has no Qwen model) ----
   - model_name: qwen
     litellm_params:
       model: ollama_chat/qwen3:8b
       api_base: http://ollama:11434
-    model_info: { supports_vision: false }
+    model_info: { supports_vision: false, supports_function_calling: true }
 
   # --- Task-based router ---------------------------------------------------
   - model_name: smart-router
@@ -61,8 +61,10 @@ router_settings:
   num_retries: 2
   timeout: 300
   fallbacks:
+    - smart-router: [gpt-oss-120b]
     - kimi-k3: [gpt-oss-120b]
-    - gpt-oss-120b: [qwen]
+    - gpt-oss-120b: [kimi-k3]
+    - gpt-oss-20b: [gpt-oss-120b]
     - qwen: [gpt-oss-20b]
 
 litellm_settings:
