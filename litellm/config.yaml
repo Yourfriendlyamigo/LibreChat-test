@@ -72,6 +72,8 @@ router_settings:
 
 litellm_settings:
   drop_params: true
+  # Removes MCP tools the message does not need before the model sees them (tool_gate.py)
+  callbacks: tool_gate.tool_gate
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

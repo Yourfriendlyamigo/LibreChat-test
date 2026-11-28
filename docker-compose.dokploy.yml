@@ -77,14 +77,18 @@ services:
   litellm:
     image: ghcr.io/berriai/litellm:main-stable
     restart: unless-stopped
-    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    command: ["--config", "/app/litellm/config.yaml", "--port", "4000"]
     expose:
       - "4000"
     environment:
       - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
       - OLLAMA_API_KEY=${OLLAMA_API_KEY}
+      - LITELLM_LOG=INFO
+      # off | log | enforce  (log = only report what it would remove)
+      - TOOL_GATE_MODE=${TOOL_GATE_MODE:-enforce}
+      - TOOL_GATE_THRESHOLD=${TOOL_GATE_THRESHOLD:-0.55}
     volumes:
-      - ./litellm/config.yaml:/app/config.yaml:ro
+      - ./litellm:/app/litellm:ro
     depends_on:
       - ollama
 
