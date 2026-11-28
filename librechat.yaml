@@ -28,7 +28,7 @@ speech:
     openai:
       url: 'http://speaches:8000/v1/audio/transcriptions'
       apiKey: 'not-needed'
-      model: 'Systran/faster-whisper-small'
+      model: 'Systran/faster-distil-whisper-small.en'
   tts:
     openai:
       url: 'http://speaches:8000/v1/audio/speech'
@@ -68,6 +68,7 @@ modelSpecs:
       default: true
       description: 'Picks gpt-oss-20b, Qwen, gpt-oss-120b or Kimi K3 based on the request.'
       artifacts: 'default'
+      mcpServers: ['tekvion']
       preset:
         endpoint: 'Tawazun AI'
         model: 'smart-router'
@@ -87,6 +88,7 @@ modelSpecs:
       label: 'Dashboards & Visuals (Kimi K3)'
       description: 'Always uses Kimi K3 to build dashboards, charts and diagrams as live artifacts.'
       artifacts: 'default'
+      mcpServers: ['tekvion']
       preset:
         endpoint: 'Tawazun AI'
         model: 'kimi-k3'
@@ -108,6 +110,7 @@ modelSpecs:
       label: 'Voice (fast)'
       description: 'Used by voice mode: quick, short spoken answers.'
       showInMenu: false
+      mcpServers: ['tekvion']
       preset:
         endpoint: 'Tawazun AI'
         model: 'gpt-oss-20b'
