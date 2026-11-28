@@ -1,0 +1,50 @@
+# Speech server for a rented GPU machine (Whisper STT + Kokoro TTS on CUDA).
+# Runs on the GPU host, NOT on the Dokploy server. Reachable only over Tailscale.
+#
+#   cp .env.example .env   # set TAILSCALE_IP and SPEACHES_API_KEY
+#   docker compose up -d
+services:
+  speaches:
+    image: ghcr.io/speaches-ai/speaches:latest-cuda
+    restart: unless-stopped
+    ports:
+      - "${TAILSCALE_IP:?set TAILSCALE_IP in .env}:8000:8000"
+    environment:
+      - API_KEY=${SPEACHES_API_KEY:?set SPEACHES_API_KEY in .env}
+      - STT_MODEL_TTL=-1
+      - TTS_MODEL_TTL=-1
+      - WHISPER__COMPUTE_TYPE=float16
+    volumes:
+      - speaches_models:/home/ubuntu/.cache/huggingface/hub
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  speaches-pull:
+    image: curlimages/curl:8.11.1
+    restart: "no"
+    depends_on:
+      - speaches
+    environment:
+      - KEY=${SPEACHES_API_KEY}
+      - STT_MODEL=${STT_MODEL:-Systran/faster-distil-whisper-small.en}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >
+        until curl -sf http://speaches:8000/health; do sleep 3; done;
+        curl -sf -X POST -H "Authorization: Bearer $$KEY" http://speaches:8000/v1/models/$$STT_MODEL &&
+        curl -sf -X POST -H "Authorization: Bearer $$KEY" http://speaches:8000/v1/models/speaches-ai/Kokoro-82M-v1.0-ONNX &&
+        curl -sf -o /tmp/warmup.mp3 -H "Authorization: Bearer $$KEY" -H "Content-Type: application/json"
+        -d '{"model":"speaches-ai/Kokoro-82M-v1.0-ONNX","voice":"af_heart","input":"Voice mode is ready."}'
+        http://speaches:8000/v1/audio/speech &&
+        curl -sf -H "Authorization: Bearer $$KEY" -F file=@/tmp/warmup.mp3 -F model=$$STT_MODEL -F language=en
+        http://speaches:8000/v1/audio/transcriptions &&
+        echo " GPU speech models downloaded and warmed up"
+
+volumes:
+  speaches_models:
