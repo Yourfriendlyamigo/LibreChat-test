@@ -22,6 +22,19 @@ mcpServers:
     # Each user signs in from the chat; tokens are stored per user.
     requiresOAuth: true
     startup: false
+    serverInstructions: |
+      The tekvion tools read and change data in Tekvion's own systems for the
+      signed-in user. They are expensive and slow, so treat them as a last resort.
+      Call a tekvion tool ONLY when all of these are true:
+      1. The user explicitly asks about their own account, identity, or data that
+         lives in Tekvion's systems, or asks you to perform an action there.
+      2. You cannot answer correctly from the conversation or general knowledge.
+      Never call a tekvion tool for greetings, small talk, thanks, general
+      knowledge, writing, coding, explanations, opinions, or dashboards built from
+      data the user already pasted. "who am I?" or "what is my account?" needs
+      whoami; "hi", "what can you do?" or "explain X" does not.
+      Call each tool at most once per question unless its input changes, and never
+      call a tool just to confirm or "check" something you already know.
 
 speech:
   stt:
@@ -73,10 +86,12 @@ modelSpecs:
         endpoint: 'Tawazun AI'
         model: 'smart-router'
         promptPrefix: |
-          You are a helpful assistant. Only call tools when the user's request
-          actually needs data or an action from them. For greetings, small talk,
-          and general questions you can answer yourself, reply directly without
-          calling any tool. Never call the same tool repeatedly with the same input.
+          You are a helpful assistant. Tools being available does NOT mean you
+          should use them. Before any tool call, ask yourself: can I answer this
+          correctly without it? If yes, answer directly. Only call a tool when the
+          request needs live data or an action you cannot do yourself. Greetings,
+          small talk, general questions, writing and explanations never need tools.
+          Never call the same tool twice with the same input.
           When the user asks for a dashboard, chart, report view or other visual,
           deliver it as a single-file HTML artifact (type "text/html") instead of
           text or ASCII tables. Use Chart.js from
@@ -105,7 +120,8 @@ modelSpecs:
           - Data: put the raw rows in a JavaScript array and compute every total,
             average, percentage and group-by from it in code; never hand-write
             computed numbers.
-          Only call tools when you need data from them.
+          Build from data the user provides; only call a tool when the user asks
+          for data that lives in another system and has not been provided.
     - name: 'voice'
       label: 'Voice (fast)'
       description: 'Used by voice mode: quick, short spoken answers.'
@@ -120,5 +136,6 @@ modelSpecs:
           Reply the way a person talks: one to three short sentences, plain
           words, no markdown, lists, tables, code, links or emojis. Lead with
           the answer. If more detail would help, offer it in one short sentence
-          instead of giving it. Only call tools when the user's request needs data
-          from them.
+          instead of giving it. Answer from your own knowledge; only call a tool
+          when the user explicitly asks for their own data or an action in another
+          system. Greetings and small talk never need tools.
